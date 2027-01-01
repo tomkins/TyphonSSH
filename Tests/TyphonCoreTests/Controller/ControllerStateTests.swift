@@ -49,15 +49,52 @@ let esc = "\u{1B}"
       ])
   }
 
-  @Test func closingASessionRetilesAndNotifies() {
+  @Test func anEndedSessionKeepsItsPlaceWithoutRetiling() {
     var harness = Harness(hosts: ["a", "b"])
-    #expect(harness.state.sessionDidClose(harness.ids[0]) == [.notify("Closed a"), .retile])
-    #expect(harness.state.sessionDidClose(harness.ids[0]) == [])
+    let effects = harness.state.sessionDidEnd(harness.ids[0], exit: .clean)
+    #expect(
+      effects == [
+        .notify("Ended a"), .setAppearances([harness.ids[0]: SessionAppearance(isEnabled: false)]),
+      ])
+    #expect(harness.state.roster.ordered.map(\.host.hostname) == ["a", "b"])
+    #expect(harness.state.roster[harness.ids[0]]?.exit == .clean)
+    #expect(harness.state.sessionDidEnd(harness.ids[0], exit: .failed) == [])
   }
 
-  @Test func closingTheLastSessionQuits() {
+  @Test func anEndedSessionGetsNoInput() {
+    var harness = Harness(hosts: ["a", "b"])
+    _ = harness.state.sessionDidEnd(harness.ids[0], exit: .failed)
+    #expect(harness.type("x") == [.send(Data("x".utf8), to: [harness.ids[1]])])
+    harness.type("\(ctrlA)n")
+    #expect(harness.enabled == ["b"])
+  }
+
+  @Test func enableNextSkipsEndedSessions() {
+    var harness = Harness(hosts: ["a", "b", "c"])
+    _ = harness.state.sessionDidEnd(harness.ids[1], exit: .clean)
+    harness.type("\(ctrlA)e")  // select a
+    harness.type("o")  // only a enabled
+    harness.type("\(ctrlA) ")
+    #expect(harness.enabled == ["c"])
+    harness.type("\(ctrlA) ")
+    #expect(harness.enabled == ["a"])
+  }
+
+  @Test func endingTheLastRunningSessionQuits() {
+    var harness = Harness(hosts: ["a", "b"])
+    _ = harness.state.sessionDidEnd(harness.ids[0], exit: .failed)
+    #expect(harness.state.sessionDidEnd(harness.ids[1], exit: .clean) == [.quit])
+  }
+
+  @Test func forgettingASessionRetilesAndNotifies() {
+    var harness = Harness(hosts: ["a", "b"])
+    #expect(harness.state.forget(harness.ids[0]) == [.notify("Closed a"), .retile])
+    #expect(harness.state.forget(harness.ids[0]) == [])
+  }
+
+  @Test func forgettingTheLastSessionQuits() {
     var harness = Harness(hosts: ["a"])
-    #expect(harness.state.sessionDidClose(harness.ids[0]) == [.quit])
+    #expect(harness.state.forget(harness.ids[0]) == [.quit])
   }
 }
 

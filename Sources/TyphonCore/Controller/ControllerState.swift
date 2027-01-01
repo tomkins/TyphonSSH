@@ -47,7 +47,7 @@ public struct ControllerState: Sendable {
       uniqueKeysWithValues: roster.ordered.map { session in
         (
           session.id,
-          SessionAppearance(isEnabled: session.isEnabled, isSelected: session.id == selected)
+          SessionAppearance(isEnabled: session.receivesInput, isSelected: session.id == selected)
         )
       })
   }
@@ -63,7 +63,7 @@ public struct ControllerState: Sendable {
   }
 
   private var canEnableNext: Bool {
-    roster.count > 1 && roster.enabled.count == 1
+    roster.running.count > 1 && roster.enabled.count == 1
   }
 
   // MARK: - Session lifecycle
@@ -80,8 +80,25 @@ public struct ControllerState: Sendable {
     roster[id]?.windowID = windowID
   }
 
-  /// Removes a session whose connection ended. Quits once none remain.
-  public mutating func sessionDidClose(_ id: SessionID) -> [ControllerEffect] {
+  /// Marks a session whose connection ended. Its window keeps its place, so
+  /// the others don't move, and is shown as disabled. Quits once every session
+  /// has ended.
+  public mutating func sessionDidEnd(_ id: SessionID, exit: SessionExit) -> [ControllerEffect] {
+    guard var session = roster[id], session.isRunning else { return [] }
+    let appearanceBefore = appearances[id]
+    session.exit = exit
+    roster[id] = session
+    if roster.running.isEmpty { return [.quit] }
+    var effects: [ControllerEffect] = [.notify("Ended \(session.host)")]
+    if let after = appearances[id], after != appearanceBefore {
+      effects.append(.setAppearances([id: after]))
+    }
+    return effects
+  }
+
+  /// Removes a session from the grid, as when its window couldn't be opened.
+  /// Quits once none remain.
+  public mutating func forget(_ id: SessionID) -> [ControllerEffect] {
     guard let session = roster.remove(id) else { return [] }
     if zoomedSession == id { zoomedSession = nil }
     if case .select(let index) = mode {
@@ -390,12 +407,12 @@ public struct ControllerState: Sendable {
       effects.append(.bell)
       return
     }
-    let ordered = roster.ordered
-    let current = ordered.firstIndex(where: \.isEnabled)!
-    let next = ordered[(current + 1) % ordered.count]
+    let running = roster.running
+    let current = running.firstIndex(where: \.isEnabled)!
+    let next = running[(current + 1) % running.count]
     enableOnly(next.id)
     effects.append(.notify("Enabled next \(next.host)"))
-    if zoomedSession == ordered[current].id {
+    if zoomedSession == running[current].id {
       zoomedSession = next.id
       effects += [.retile, .zoom(next.id)]
     }

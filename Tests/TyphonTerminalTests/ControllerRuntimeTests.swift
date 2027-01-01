@@ -327,22 +327,30 @@ final class RecordingNotifier: Notifier {
     #expect(!connect(3, token: "token1"))
   }
 
-  @Test func closesWindowsOfSessionsThatExitCleanly() async throws {
+  @Test func leavesWindowsOfEndedSessionsInPlace() {
     let runtime = makeRuntime(hosts: ["web1", "web2", "web3"])
     runtime.start()
     terminal.calls = []
 
     runtime.sessionDisconnected(SessionID(1), exitCode: 255)
     runtime.sessionDisconnected(SessionID(2), exitCode: 0)
-    // The close is delayed, so wait for it rather than for a fixed time, which
-    // a busy machine can overrun.
-    let deadline = ContinuousClock.now + .seconds(5)
-    while !terminal.calls.contains(.close([102])), ContinuousClock.now < deadline {
-      try await Task.sleep(for: .milliseconds(20))
-    }
-    #expect(terminal.calls.contains(.close([102])))
-    #expect(!terminal.calls.contains(.close([101])))
-    #expect(notifier.messages == ["Closed web1", "Closed web2"])
+    #expect(!terminal.calls.contains { if case .close = $0 { true } else { false } })
+    #expect(!terminal.calls.contains { if case .arrange = $0 { true } else { false } })
+    #expect(runtime.state.roster.count == 3)
+    #expect(notifier.messages == ["Ended web1", "Ended web2"])
+  }
+
+  @Test func quittingClosesAllButFailedSessionsWindows() {
+    let runtime = makeRuntime(hosts: ["web1", "web2", "web3"])
+    runtime.start()
+    runtime.sessionDisconnected(SessionID(1), exitCode: 255)
+    runtime.sessionDisconnected(SessionID(2), exitCode: 0)
+    terminal.calls = []
+
+    runtime.handleInput(Data("\u{01}x".utf8))
+    #expect(terminal.calls.contains(.close([102, 103])))
+    #expect(
+      !terminal.calls.contains { if case .close(let w) = $0 { w.contains(101) } else { false } })
   }
 
   @Test func notifiesOnlyWhenEnabled() {
@@ -350,6 +358,6 @@ final class RecordingNotifier: Notifier {
     runtime.start()
     runtime.sessionDisconnected(SessionID(1))
     #expect(notifier.messages.isEmpty)
-    #expect(runtime.state.roster.count == 1)
+    #expect(runtime.state.roster.running.count == 1)
   }
 }

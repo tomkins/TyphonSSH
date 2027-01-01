@@ -190,10 +190,11 @@ public final class ControllerRuntime {
     return true
   }
 
-  /// Forgets a session whose connection ended.
+  /// Records that a session's connection ended.
   ///
-  /// If ssh exited cleanly its window is closed too; otherwise the window is
-  /// left open so any error can be read.
+  /// Its window stays where it is, so the other windows don't reflow. On
+  /// quitting, the windows of sessions that exited cleanly are closed with the
+  /// rest; a failed session's window is left open so any error can be read.
   public func sessionDisconnected(_ id: SessionID, exitCode: Int32? = nil) {
     connections[id] = nil
     tokens[id] = nil
@@ -201,20 +202,8 @@ public final class ControllerRuntime {
       if connections.isEmpty { finishQuitting() }
       return
     }
-    if exitCode == 0, let window = state.roster[id]?.windowID {
-      closeWhenIdle(window)
-    }
-    perform(state.sessionDidClose(id))
+    perform(state.sessionDidEnd(id, exit: exitCode == 0 ? .clean : .failed))
     render()
-  }
-
-  /// Closes a window once its process has had a moment to exit, so Terminal
-  /// doesn't ask whether to terminate it.
-  private func closeWhenIdle(_ window: TerminalWindowID) {
-    Task {
-      try? await Task.sleep(for: .milliseconds(300))
-      try? terminal.close([window])
-    }
   }
 
   private var sessionWindows: [TerminalWindowID] {
@@ -286,7 +275,7 @@ public final class ControllerRuntime {
       window = try terminal.openWindow(running: command)
     } catch {
       // Forget the session, but stay open so the error can be read.
-      let effects = state.sessionDidClose(id).filter { $0 != .quit && !$0.isNotification }
+      let effects = state.forget(id).filter { $0 != .quit && !$0.isNotification }
       perform(effects)
       throw error
     }
@@ -450,7 +439,8 @@ public final class ControllerRuntime {
   private func finishQuitting() {
     guard phase == .quitting else { return }
     phase = .finished
-    try? terminal.close(sessionWindows)
+    let windows = state.roster.ordered.filter { $0.exit != .failed }.compactMap(\.windowID)
+    try? terminal.close(windows)
     environment.output.show(["tyssh has finished."])
     stop.yield()
     stop.finish()

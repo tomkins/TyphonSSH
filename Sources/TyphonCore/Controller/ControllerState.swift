@@ -81,14 +81,16 @@ public struct ControllerState: Sendable {
   }
 
   /// Marks a session whose connection ended. Its window keeps its place, so
-  /// the others don't move, and is shown as disabled. Quits once every session
-  /// has ended.
+  /// the others don't move, and is shown as disabled. The controller keeps
+  /// running even once every session has ended, until the user quits.
   public mutating func sessionDidEnd(_ id: SessionID, exit: SessionExit) -> [ControllerEffect] {
     guard var session = roster[id], session.isRunning else { return [] }
     let appearanceBefore = appearances[id]
     session.exit = exit
     roster[id] = session
-    if roster.running.isEmpty { return [.quit] }
+    if roster.running.isEmpty {
+      status = "All sessions have ended. \(configuration.actionKey) x to exit."
+    }
     var effects: [ControllerEffect] = [.notify("Ended \(session.host)")]
     if let after = appearances[id], after != appearanceBefore {
       effects.append(.setAppearances([id: after]))

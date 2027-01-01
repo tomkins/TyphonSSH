@@ -80,10 +80,15 @@ let esc = "\u{1B}"
     #expect(harness.enabled == ["a"])
   }
 
-  @Test func endingTheLastRunningSessionQuits() {
+  @Test func endingTheLastRunningSessionKeepsRunning() {
     var harness = Harness(hosts: ["a", "b"])
     _ = harness.state.sessionDidEnd(harness.ids[0], exit: .failed)
-    #expect(harness.state.sessionDidEnd(harness.ids[1], exit: .clean) == [.quit])
+    let effects = harness.state.sessionDidEnd(harness.ids[1], exit: .clean)
+    #expect(!effects.contains(.quit))
+    #expect(effects.contains(.notify("Ended b")))
+    #expect(harness.state.roster.count == 2)
+    #expect(harness.state.prompt.last == "All sessions have ended. Ctrl-A x to exit.")
+    #expect(harness.type("\(ctrlA)x") == [.quit])
   }
 
   @Test func forgettingASessionRetilesAndNotifies() {

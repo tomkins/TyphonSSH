@@ -340,6 +340,20 @@ final class RecordingNotifier: Notifier {
     #expect(notifier.messages == ["Ended web1", "Ended web2"])
   }
 
+  @Test func keepsRunningAfterEverySessionEnds() {
+    let runtime = makeRuntime(hosts: ["web1", "web2"])
+    runtime.start()
+    terminal.calls = []
+
+    runtime.sessionDisconnected(SessionID(1), exitCode: 0)
+    runtime.sessionDisconnected(SessionID(2), exitCode: 0)
+    #expect(!terminal.calls.contains { if case .close = $0 { true } else { false } })
+    #expect(runtime.state.roster.count == 2)
+
+    runtime.handleInput(Data("\u{01}x".utf8))
+    #expect(terminal.calls.contains(.close([101, 102])))
+  }
+
   @Test func quittingClosesAllButFailedSessionsWindows() {
     let runtime = makeRuntime(hosts: ["web1", "web2", "web3"])
     runtime.start()

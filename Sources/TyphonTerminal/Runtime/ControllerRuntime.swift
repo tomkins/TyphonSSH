@@ -77,7 +77,7 @@ public final class ControllerRuntime {
 
   // MARK: - Running
 
-  /// Opens the session windows and runs until the user quits or every session ends.
+  /// Opens the session windows and runs until the user quits.
   public func run(listener: MessageListener) async {
     start()
     await withTaskGroup(of: Void.self) { group in

@@ -159,7 +159,7 @@ Sessions run ssh on a pseudo-terminal they own. Broadcast keystrokes are written
 
 - Configuration is JSON. csshrc and `/etc/clusters` files are not read.
 - Ctrl-A c accepts clusters and patterns, not only single hosts.
-- Windows open with a clean screen. When a session ends, its window stays where it is (so the other windows don't reflow), shown as disabled and no longer receiving input. On quitting, windows of sessions that exited cleanly are closed; a failed session's window stays open so you can read the error.
+- Windows open with a clean screen. When a session ends, its window stays where it is (so the other windows don't reflow), shown as disabled and no longer receiving input. The controller keeps running after every session has ended, until you exit with Ctrl-A x. On quitting, windows of sessions that exited cleanly are closed; a failed session's window stays open so you can read the error.
 - The layout makes room if Terminal won't make the controller as short as configured.
 - These csshX features are gone: ping tests, Spaces support and Growl (replaced by macOS notifications). Shell completion comes from `tyssh --generate-completion-script`, and completes cluster names.
 

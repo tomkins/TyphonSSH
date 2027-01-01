@@ -24,6 +24,11 @@ enum TerminalScript {
     ])
   }
 
+  /// Replies with a list of every window's ID.
+  static func openWindows() -> String {
+    terminal(["return id of every window"])
+  }
+
   /// Shows the windows and brings them forward in order, leaving where they
   /// go to `WindowMover`.
   static func arrange(_ windows: [TerminalWindowID]) -> String {

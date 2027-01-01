@@ -101,13 +101,25 @@ public struct ControllerState: Sendable {
   /// Removes a session from the grid, as when its window couldn't be opened.
   /// Quits once none remain.
   public mutating func forget(_ id: SessionID) -> [ControllerEffect] {
-    guard let session = roster.remove(id) else { return [] }
+    guard let session = remove(id) else { return [] }
+    if roster.isEmpty { return [.quit] }
+    return [.notify("Closed \(session.host)"), .retile]
+  }
+
+  /// Removes sessions whose windows the user has closed, so they no longer
+  /// hold a place in the grid. Unlike `forget(_:)`, the controller keeps
+  /// running once none remain, and the caller is expected to retile.
+  public mutating func windowsClosed(_ ids: [SessionID]) -> [ControllerEffect] {
+    ids.compactMap { id in remove(id).map { .notify("Closed \($0.host)") } }
+  }
+
+  private mutating func remove(_ id: SessionID) -> Session? {
+    guard let session = roster.remove(id) else { return nil }
     if zoomedSession == id { zoomedSession = nil }
     if case .select(let index) = mode {
       mode = .select(index: min(index, max(roster.count - 1, 0)))
     }
-    if roster.isEmpty { return [.quit] }
-    return [.notify("Closed \(session.host)"), .retile]
+    return session
   }
 
   /// Shows a message beneath the prompt until the next key press.

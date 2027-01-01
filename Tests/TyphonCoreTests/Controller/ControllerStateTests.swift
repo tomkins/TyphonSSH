@@ -97,6 +97,14 @@ let esc = "\u{1B}"
     #expect(harness.state.forget(harness.ids[0]) == [])
   }
 
+  @Test func closedWindowsAreRemovedWithoutQuitting() {
+    var harness = Harness(hosts: ["a", "b"])
+    _ = harness.state.sessionDidEnd(harness.ids[0], exit: .clean)
+    #expect(harness.state.windowsClosed(harness.ids) == [.notify("Closed a"), .notify("Closed b")])
+    #expect(harness.state.roster.isEmpty)
+    #expect(harness.state.windowsClosed(harness.ids) == [])
+  }
+
   @Test func forgettingTheLastSessionQuits() {
     var harness = Harness(hosts: ["a"])
     #expect(harness.state.forget(harness.ids[0]) == [.quit])

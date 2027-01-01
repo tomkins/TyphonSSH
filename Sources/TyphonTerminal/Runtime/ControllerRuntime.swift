@@ -140,6 +140,8 @@ public final class ControllerRuntime {
   }
 
   public func handleInput(_ bytes: Data) {
+    // The next key is an action, and several (g, G) size the grid by the number of sessions.
+    if state.mode == .action { forgetClosedWindows() }
     perform(state.handle(bytes))
     render()
   }
@@ -204,6 +206,19 @@ public final class ControllerRuntime {
     }
     perform(state.sessionDidEnd(id, exit: exitCode == 0 ? .clean : .failed))
     render()
+  }
+
+  /// Drops the sessions whose windows the user has closed. An ended session
+  /// whose window is still open keeps its place.
+  private func forgetClosedWindows() {
+    let windows = state.roster.ordered.compactMap { session in
+      session.windowID.map { (session.id, $0) }
+    }
+    guard !windows.isEmpty, let open = try? terminal.openWindows() else { return }
+    let closed = windows.filter { !open.contains($0.1) }.map(\.0)
+    guard !closed.isEmpty else { return }
+    for id in closed { originalColors[id] = nil }
+    perform(state.windowsClosed(closed))
   }
 
   private var sessionWindows: [TerminalWindowID] {
@@ -313,6 +328,7 @@ public final class ControllerRuntime {
   }
 
   private func retile() throws {
+    forgetClosedWindows()
     try arrangeAll()
     // Terminal enforces a minimum window height, growing the controller up over
     // the sessions if it's set too short. If so, lay out again around its real height.

@@ -41,6 +41,13 @@ public struct AppleTerminal: TerminalApp {
     try runner.run(TerminalScript.windowID(forTTY: tty)).integer
   }
 
+  public func openWindows() throws -> Set<TerminalWindowID> {
+    guard let ids = try runner.run(TerminalScript.openWindows()).list else {
+      throw TerminalError.unexpectedResult("the open windows")
+    }
+    return Set(ids.compactMap(\.integer))
+  }
+
   public func arrange(_ placements: [WindowPlacement]) throws {
     guard !placements.isEmpty else { return }
     try runner.run(TerminalScript.arrange(placements.map(\.window)))

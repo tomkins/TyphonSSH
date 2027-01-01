@@ -40,6 +40,12 @@ final class FakeTerminal: TerminalApp {
     tty == "/dev/ttys000" ? controllerWindow : nil
   }
 
+  /// Windows the user has closed.
+  var closedWindows: Set<TerminalWindowID> = []
+  func openWindows() throws -> Set<TerminalWindowID> {
+    Set([controllerWindow] + (100...nextWindow)).subtracting(closedWindows)
+  }
+
   func arrange(_ placements: [WindowPlacement]) throws {
     calls.append(.arrange(placements))
     for placement in placements {
@@ -338,6 +344,47 @@ final class RecordingNotifier: Notifier {
     #expect(!terminal.calls.contains { if case .arrange = $0 { true } else { false } })
     #expect(runtime.state.roster.count == 3)
     #expect(notifier.messages == ["Ended web1", "Ended web2"])
+  }
+
+  @Test func retilingDropsSessionsWhoseWindowsWereClosed() {
+    let runtime = makeRuntime(hosts: ["web1", "web2", "web3", "web4"])
+    runtime.start()
+    runtime.sessionDisconnected(SessionID(2), exitCode: 0)
+    runtime.sessionDisconnected(SessionID(3), exitCode: 0)
+    terminal.closedWindows = [102]
+    terminal.calls = []
+
+    runtime.handleInput(Data("\u{01}r".utf8))
+    #expect(runtime.state.roster.ordered.map(\.host.hostname) == ["web1", "web3", "web4"])
+    #expect(notifier.messages.last == "Closed web2")
+    let arranged = terminal.calls.compactMap {
+      if case .arrange(let placements) = $0 { placements.map(\.window) } else { nil }
+    }
+    #expect(arranged.first == [101, 103, 104, terminal.controllerWindow])
+  }
+
+  @Test func growingTheGridCountsOnlyOpenWindows() {
+    let runtime = makeRuntime(hosts: ["web1", "web2", "web3", "web4"])
+    runtime.start()
+    #expect(runtime.state.tiling.grids.map(\.columns) == [2])
+    terminal.closedWindows = [103, 104]
+
+    runtime.handleInput(Data("\u{01}".utf8))
+    runtime.handleInput(Data("g".utf8))
+    #expect(runtime.state.roster.count == 2)
+    #expect(runtime.state.tiling.grids.map(\.columns) == [2])
+    #expect(runtime.state.columns == 2)
+  }
+
+  @Test func keepsRunningWhenEveryWindowIsClosed() {
+    let runtime = makeRuntime(hosts: ["web1"])
+    runtime.start()
+    terminal.closedWindows = [101]
+    terminal.calls = []
+
+    runtime.handleInput(Data("\u{01}r".utf8))
+    #expect(runtime.state.roster.isEmpty)
+    #expect(!terminal.calls.contains { if case .close = $0 { true } else { false } })
   }
 
   @Test func keepsRunningAfterEverySessionEnds() {

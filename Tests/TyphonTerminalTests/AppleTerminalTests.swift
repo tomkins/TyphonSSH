@@ -136,6 +136,7 @@ final class RecordingMover: WindowMover {
   @Test(arguments: [
     TerminalScript.openWindow(running: "echo \"hi\" \\ there"),
     TerminalScript.windowID(forTTY: "/dev/ttys001"),
+    TerminalScript.openWindows(),
     TerminalScript.arrange([1, 2]),
     TerminalScript.frame(of: 1),
     TerminalScript.setFrames([

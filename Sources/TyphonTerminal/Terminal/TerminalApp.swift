@@ -13,6 +13,8 @@ public protocol TerminalApp {
   func openWindow(running command: String) throws -> TerminalWindowID
   /// Finds the window whose (any) tab is attached to `tty`, e.g. `/dev/ttys004`.
   func windowID(forTTY tty: String) throws -> TerminalWindowID?
+  /// Every window that's open, so those the user has closed can be told apart.
+  func openWindows() throws -> Set<TerminalWindowID>
 
   /// Un-hides, un-minimises and positions each window, bringing them forward in order.
   func arrange(_ placements: [WindowPlacement]) throws

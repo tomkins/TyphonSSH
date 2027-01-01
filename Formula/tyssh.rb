@@ -2,8 +2,8 @@
 class Tyssh < Formula
   desc "Cluster SSH for macOS Terminal.app"
   homepage "https://github.com/tomkins/TyphonSSH"
-  url "https://github.com/tomkins/TyphonSSH/releases/download/0.5/tyssh-0.5-macos-universal.tar.gz"
-  sha256 "8fd0e42d86a5aad29802e41cbb2f4cdad3b3204371b154dcf7898ba7459a5a7a"
+  url "https://github.com/tomkins/TyphonSSH/releases/download/0.6/tyssh-0.6-macos-universal.tar.gz"
+  sha256 "10413b9d55f8bc2be1efbfd538242f28c9517676ac9f353b260a25b33308cc9d"
   license "BSD-3-Clause"
 
   depends_on macos: :sequoia
